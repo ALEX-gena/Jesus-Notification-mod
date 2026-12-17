@@ -9,6 +9,8 @@ import java.util.UUID;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.metadata.CustomValue;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -24,6 +26,12 @@ import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.player.Player;
 
 public class ProxAlertClient implements ClientModInitializer {
+	// Set by the kill-sound build: only the kill sound, nothing else.
+	private static final boolean KILL_ONLY = FabricLoader.getInstance().getModContainer("proxalert")
+			.map(m -> m.getMetadata().getCustomValue("proxalert:kill_only"))
+			.map(v -> v.getType() == CustomValue.CvType.BOOLEAN && v.getAsBoolean())
+			.orElse(false);
+
 	private static final SoundEvent WARNING = sound("warning");
 	private static final SoundEvent NEVERLOSE = sound("neverlose");
 	private static final SoundEvent STEAM = sound("steam");
@@ -60,7 +68,7 @@ public class ProxAlertClient implements ClientModInitializer {
 			pops.clear();
 			lastHit.clear();
 		}
-		if (level == null || mc.player == null) {
+		if (KILL_ONLY || level == null || mc.player == null) {
 			return;
 		}
 
@@ -82,7 +90,7 @@ public class ProxAlertClient implements ClientModInitializer {
 	}
 
 	public static void onTotemPop(Player p) {
-		if (isSelf(p)) {
+		if (KILL_ONLY || isSelf(p)) {
 			return;
 		}
 		int n = pops.merge(p.getUUID(), 1, Integer::sum);
@@ -101,6 +109,9 @@ public class ProxAlertClient implements ClientModInitializer {
 			return;
 		}
 		play(CSS);
+		if (KILL_ONLY) {
+			return;
+		}
 		notify("Killed " + name(p));
 		strike(p);
 	}

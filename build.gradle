@@ -19,13 +19,53 @@ dependencies {
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 }
 
+def modProps = [
+	version: project.version,
+	name: "ProxAlert",
+	description: "Client-side sounds and chat notifications for nearby players, totem pops and kills.",
+	killOnly: false,
+]
+
+def killOnlyProps = modProps + [
+	name: "ProxAlert Kill Sound",
+	description: "Plays a sound when you kill a player. No chat messages or other alerts.",
+	killOnly: true,
+]
+
 processResources {
-	def version = project.version
-	inputs.property "version", version
+	inputs.properties modProps
 
 	filesMatching("fabric.mod.json") {
-		expand "version": version
+		expand modProps
 	}
+}
+
+def killOnlyModJson = tasks.register("killOnlyModJson", Copy) {
+	inputs.properties killOnlyProps
+	from("src/main/resources") {
+		include "fabric.mod.json"
+	}
+	into layout.buildDirectory.dir("killonly")
+	expand killOnlyProps
+}
+
+// Same classes and assets as the main jar, only fabric.mod.json differs.
+def killOnlyJar = tasks.register("killOnlyJar", Zip) {
+	archiveBaseName = "proxalert-killsound"
+	archiveVersion = project.version.toString()
+	archiveExtension = "jar"
+	destinationDirectory = layout.buildDirectory.dir("libs")
+	preserveFileTimestamps = false
+	reproducibleFileOrder = true
+
+	from(zipTree(tasks.named("jar").flatMap { it.archiveFile })) {
+		exclude "fabric.mod.json"
+	}
+	from killOnlyModJson
+}
+
+tasks.named("assemble") {
+	dependsOn killOnlyJar
 }
 
 tasks.withType(JavaCompile).configureEach {
