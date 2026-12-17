@@ -1,0 +1,9 @@
+{
+	"required": true,
+	"package": "dev.stamp.proxalert.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": ["LivingEntityMixin"],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

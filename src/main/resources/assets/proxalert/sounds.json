@@ -1,0 +1,6 @@
+{
+	"warning": { "sounds": ["proxalert:warning"] },
+	"neverlose": { "sounds": ["proxalert:neverlose"] },
+	"steam": { "sounds": ["proxalert:steam"] },
+	"css": { "sounds": ["proxalert:css"] }
+}
