@@ -21,6 +21,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LightningBolt;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 import net.minecraft.world.entity.player.Player;
 
 public class ProxAlertClient implements ClientModInitializer {
@@ -37,6 +38,8 @@ public class ProxAlertClient implements ClientModInitializer {
 
 	// Count a death as our kill only if we hit them this recently.
 	private static final int KILL_WINDOW_TICKS = 100;
+	// End crystal explosions (power 6) hurt anything within 12 blocks.
+	private static final double CRYSTAL_RANGE_SQ = 12 * 12;
 
 	// Players hovering at the edge of tracking range keep despawning and respawning.
 	// Don't announce them again unless they've been gone for a while.
@@ -56,8 +59,17 @@ public class ProxAlertClient implements ClientModInitializer {
 	public void onInitializeClient() {
 		ClientTickEvents.END_CLIENT_TICK.register(ProxAlertClient::tick);
 		AttackEntityCallback.EVENT.register((player, level, hand, target, hit) -> {
-			if (level.isClientSide() && target instanceof Player p && p != player) {
+			if (!level.isClientSide()) {
+				return InteractionResult.PASS;
+			}
+			if (target instanceof Player p && p != player) {
 				lastHit.put(p.getUUID(), ticks);
+			} else if (target instanceof EndCrystal crystal) {
+				for (Player p : level.players()) {
+					if (p != player && p.distanceToSqr(crystal) <= CRYSTAL_RANGE_SQ) {
+						lastHit.put(p.getUUID(), ticks);
+					}
+				}
 			}
 			return InteractionResult.PASS;
 		});
@@ -72,6 +84,7 @@ public class ProxAlertClient implements ClientModInitializer {
 			pops.clear();
 			lastHit.clear();
 		}
+		lastHit.values().removeIf(t -> ticks - t > KILL_WINDOW_TICKS);
 		if (KILL_ONLY || level == null || mc.player == null) {
 			return;
 		}
