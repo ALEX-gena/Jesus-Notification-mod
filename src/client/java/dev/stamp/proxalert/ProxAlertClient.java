@@ -1,9 +1,7 @@
 package dev.stamp.proxalert;
 
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 import net.fabricmc.api.ClientModInitializer;
@@ -40,11 +38,17 @@ public class ProxAlertClient implements ClientModInitializer {
 	// Count a death as our kill only if we hit them this recently.
 	private static final int KILL_WINDOW_TICKS = 100;
 
-	private static final Set<UUID> inRange = new HashSet<>();
+	// Players hovering at the edge of tracking range keep despawning and respawning.
+	// Don't announce them again unless they've been gone for a while.
+	private static final int REENTER_TICKS = 100;
+	private static final int WARNING_COOLDOWN = 20;
+
+	private static final Map<UUID, Long> lastSeen = new HashMap<>();
 	private static final Map<UUID, Integer> pops = new HashMap<>();
 	private static final Map<UUID, Long> lastHit = new HashMap<>();
 	private static ClientLevel lastLevel;
 	private static long ticks;
+	private static long lastWarning = -WARNING_COOLDOWN;
 	// Client-only entities get negative ids so they never collide with server ids.
 	private static int nextFakeId = -1_000_000;
 
@@ -64,7 +68,7 @@ public class ProxAlertClient implements ClientModInitializer {
 		ClientLevel level = mc.level;
 		if (level != lastLevel) {
 			lastLevel = level;
-			inRange.clear();
+			lastSeen.clear();
 			pops.clear();
 			lastHit.clear();
 		}
@@ -72,21 +76,24 @@ public class ProxAlertClient implements ClientModInitializer {
 			return;
 		}
 
-		Set<UUID> now = new HashSet<>();
+		boolean alert = false;
 		for (AbstractClientPlayer p : level.players()) {
 			if (p == mc.player || p.isSpectator()) {
 				continue;
 			}
-			UUID id = p.getUUID();
-			now.add(id);
-			if (!inRange.contains(id)) {
+			Long seen = lastSeen.put(p.getUUID(), ticks);
+			if (seen == null || ticks - seen > REENTER_TICKS) {
 				int dist = Math.round(p.distanceTo(mc.player));
-				play(WARNING);
 				notify(name(p) + " is " + dist + "m away");
+				alert = true;
 			}
 		}
-		inRange.retainAll(now);
-		inRange.addAll(now);
+		// Joining a busy server brings in lots of players at once; one beep is enough.
+		if (alert && ticks - lastWarning >= WARNING_COOLDOWN) {
+			play(WARNING);
+			lastWarning = ticks;
+		}
+		lastSeen.values().removeIf(t -> ticks - t > REENTER_TICKS);
 	}
 
 	public static void onTotemPop(Player p) {
