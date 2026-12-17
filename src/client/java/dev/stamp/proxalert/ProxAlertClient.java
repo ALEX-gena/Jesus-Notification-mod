@@ -28,7 +28,7 @@ public class ProxAlertClient implements ClientModInitializer {
 	// Set by the kill-sound build: only the kill sound, nothing else.
 	private static final boolean KILL_ONLY = FabricLoader.getInstance().getModContainer("proxalert")
 			.map(m -> m.getMetadata().getCustomValue("proxalert:kill_only"))
-			.map(v -> v.getType() == CustomValue.CvType.BOOLEAN && v.getAsBoolean())
+			.map(v -> v.getType() == CustomValue.CvType.STRING && v.getAsString().equals("true"))
 			.orElse(false);
 
 	private static final SoundEvent WARNING = sound("warning");

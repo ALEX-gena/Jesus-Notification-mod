@@ -23,6 +23,6 @@
 		"fabric-api": "*"
 	},
 	"custom": {
-		"proxalert:kill_only": ${killOnly}
+		"proxalert:kill_only": "${killOnly}"
 	}
 }
